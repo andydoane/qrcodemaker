@@ -7,7 +7,7 @@ const result = document.getElementById("result");
 const preview = document.getElementById("preview");
 const download = document.getElementById("download");
 const SIZE = 1000;
-const QUIET_ZONE = 4;
+const PADDING = 25;
 let pngFile = null;
 let previewUrl = "";
 let generation = 0;
@@ -29,14 +29,18 @@ function parseLink(raw) {
   }
 }
 
-// Use the largest whole-pixel modules that fit with the standard four-module
-// quiet zone. Center the code to distribute any leftover pixels evenly.
+// Reserve exactly 25 pixels on each side. Round each module boundary
+// independently so the 950px grid has no gaps, overlaps, or antialiasing,
+// even when its width is not divisible by the number of modules.
+// This fixed border may be narrower than the recommended four-module quiet zone.
 function drawCode(code) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const count = code.getModuleCount();
-  const scale = Math.floor(SIZE / (count + 2 * QUIET_ZONE));
-  const offset = Math.floor((SIZE - count * scale) / 2);
+  const gridSize = SIZE - 2 * PADDING;
+  const edges = Array.from({ length: count + 1 }, (_, i) =>
+    PADDING + Math.round(i * gridSize / count)
+  );
   const ctx = canvas.getContext("2d", { alpha: false });
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, SIZE, SIZE);
@@ -44,7 +48,10 @@ function drawCode(code) {
   for (let row = 0; row < count; row++) {
     for (let col = 0; col < count; col++) {
       if (code.isDark(row, col)) {
-        ctx.fillRect(offset + col * scale, offset + row * scale, scale, scale);
+        ctx.fillRect(
+          edges[col], edges[row],
+          edges[col + 1] - edges[col], edges[row + 1] - edges[row]
+        );
       }
     }
   }
