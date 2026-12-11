@@ -36,7 +36,7 @@
     button:disabled { background: #d4d4d4; color: #666; cursor: default; }
     :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
     #result { margin-top: 16px; }
-    canvas {
+    #preview {
       display: block;
       width: min(100%, 360px);
       height: auto;
@@ -56,8 +56,7 @@
       <button id="make" type="submit" disabled>MAKE QR CODE</button>
     </form>
     <div id="result" hidden>
-      <canvas id="preview" width="1000" height="1000"
-              role="img" aria-label="Generated QR code"></canvas>
+      <img id="preview" width="1000" height="1000" alt="Generated QR code">
       <button id="download" type="button">Download Code</button>
     </div>
   </main>

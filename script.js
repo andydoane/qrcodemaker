@@ -4,11 +4,13 @@ const input = document.getElementById("url");
 const form = document.getElementById("qr-form");
 const make = document.getElementById("make");
 const result = document.getElementById("result");
-const canvas = document.getElementById("preview");
+const preview = document.getElementById("preview");
 const download = document.getElementById("download");
 const SIZE = 1000;
-let png = "";
-let filename = "";
+const QUIET_ZONE = 4;
+let pngFile = null;
+let previewUrl = "";
+let generation = 0;
 
 // Only accept web links. A bare domain is treated as an HTTPS link.
 function parseLink(raw) {
@@ -27,11 +29,13 @@ function parseLink(raw) {
   }
 }
 
-// Keep every module an exact integer number of pixels. Reserve at least
-// 100px of white padding per side AND at least four full QR modules.
+// Use the largest whole-pixel modules that fit with the standard four-module
+// quiet zone. Center the code to distribute any leftover pixels evenly.
 function drawCode(code) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
   const count = code.getModuleCount();
-  const scale = Math.floor(Math.min((SIZE - 200) / count, SIZE / (count + 8)));
+  const scale = Math.floor(SIZE / (count + 2 * QUIET_ZONE));
   const offset = Math.floor((SIZE - count * scale) / 2);
   const ctx = canvas.getContext("2d", { alpha: false });
   ctx.fillStyle = "#ffffff";
@@ -44,46 +48,106 @@ function drawCode(code) {
       }
     }
   }
+  return canvas;
+}
+
+function clearResult() {
+  generation++;
+  result.hidden = true;
+  pngFile = null;
+  preview.removeAttribute("src");
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = "";
 }
 
 function reset() {
   make.disabled = !parseLink(input.value);
-  result.hidden = true;
-  png = "";
-  filename = "";
+  clearResult();
 }
 
 input.addEventListener("input", reset);
 window.addEventListener("pageshow", reset);
 reset();
 
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
   const url = parseLink(input.value);
   if (!url) return;
-  result.hidden = true;
-  png = "";
+  clearResult();
+  const current = generation;
   try {
     qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
     const code = qrcode(0, "M");
     code.addData(url.href, "Byte");
     code.make();
-    drawCode(code);
-    png = canvas.toDataURL("image/png");
-    if (!png.startsWith("data:image/png;")) throw new Error("PNG export failed");
-    filename = "qrcode-" + url.hostname.replace(/[^a-z0-9.-]/gi, "-") + ".png";
+    const canvas = drawCode(code);
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(value => {
+        if (value) resolve(value);
+        else reject(new Error("PNG export failed"));
+      }, "image/png");
+    });
+    // Discard a late export if the user edited the link or generated again.
+    if (current !== generation) return;
+    const filename = "qrcode-" + url.hostname.replace(/[^a-z0-9.-]/gi, "-") + ".png";
+    pngFile = new File([blob], filename, { type: "image/png" });
+    previewUrl = URL.createObjectURL(pngFile);
+    preview.src = previewUrl;
     result.hidden = false;
   } catch {
-    alert("Could not make a QR code for this link. Try a shorter URL.");
+    if (current === generation) {
+      clearResult();
+      alert("Could not make a QR code for this link. Try a shorter URL.");
+    }
   }
 });
 
-download.addEventListener("click", () => {
-  if (!png || result.hidden) return;
+function isAppleMobile() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function canShareFile(file) {
+  try {
+    return typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+function saveFile(file) {
+  // A separate object URL lets an in-progress download survive a new preview.
+  const objectUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
-  link.href = png;
-  link.download = filename;
+  link.href = objectUrl;
+  link.download = file.name;
   document.body.appendChild(link);
-  link.click();
-  link.remove();
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Revoking immediately can interrupt a download in some browsers.
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  }
+}
+
+download.addEventListener("click", async () => {
+  const file = pngFile;
+  if (!file || result.hidden) return;
+  // iOS/iPadOS: share a real PNG file during the original button gesture.
+  // Android and desktop: keep the familiar direct download; use sharing if
+  // the browser does not support the download attribute but can share files.
+  const supportsDownload = "download" in document.createElement("a");
+  if ((isAppleMobile() || !supportsDownload) && canShareFile(file)) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (error) {
+      // Closing the share sheet should never trigger an unwanted download.
+      if (error.name === "AbortError" || file !== pngFile) return;
+    }
+  }
+  saveFile(file);
 });
