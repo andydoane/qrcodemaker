@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Code Maker</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 48px 20px;
+      background: #fff;
+      color: #171717;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 460px; margin: 0 auto; }
+    form, #result { display: grid; gap: 12px; }
+    label { font-weight: 600; }
+    input, button { width: 100%; font: inherit; border-radius: 6px; }
+    input {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #a3a3a3;
+      background: #fff;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      padding: 13px 16px;
+      background: #171717;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { background: #d4d4d4; color: #666; cursor: default; }
+    :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+    #result { margin-top: 16px; }
+    canvas {
+      display: block;
+      width: min(100%, 360px);
+      height: auto;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+  </style>
+  <script defer src="vendor/qrcode.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <main>
+    <form id="qr-form" novalidate>
+      <label for="url">Paste your Link:</label>
+      <input id="url" type="text" inputmode="url" autocomplete="url"
+             autocapitalize="none" spellcheck="false">
+      <button id="make" type="submit" disabled>MAKE QR CODE</button>
+    </form>
+    <div id="result" hidden>
+      <canvas id="preview" width="1000" height="1000"
+              role="img" aria-label="Generated QR code"></canvas>
+      <button id="download" type="button">Download Code</button>
+    </div>
+  </main>
+</body>
+</html>
