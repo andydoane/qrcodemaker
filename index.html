@@ -33,7 +33,16 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button:disabled { background: #d4d4d4; color: #666; cursor: default; }
+    
+    button:disabled {
+      background: #d4d4d4;
+      color: #666;
+      cursor: default;
+    }
+    
+    #download {
+      background: #183e58;
+    }
     :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
     #result { margin-top: 16px; }
     #preview {
@@ -57,7 +66,7 @@
     </form>
     <div id="result" hidden>
       <img id="preview" width="1000" height="1000" alt="Generated QR code">
-      <button id="download" type="button">Download Code</button>
+      <button id="download" type="button">Download Image</button>
     </div>
   </main>
 </body>
